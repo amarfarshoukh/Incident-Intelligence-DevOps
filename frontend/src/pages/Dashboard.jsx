@@ -1,3 +1,4 @@
+import apiFetch from "../services/apiFetch";
 import { useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard,
@@ -52,13 +53,13 @@ const PERIOD_OPTIONS = [
 const BASE_MAPS = {
   dark: {
     label: "Dark",
-    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
-    attribution: "&copy; OpenStreetMap &copy; CARTO",
+    url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    attribution: "&copy; OpenStreetMap contributors",
   },
   voyager: {
     label: "Clean",
-    url: "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
-    attribution: "&copy; OpenStreetMap &copy; CARTO",
+    url: "https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png",
+    attribution: "&copy; OpenStreetMap contributors",
   },
   satellite: {
     label: "Satellite",
@@ -275,16 +276,16 @@ function FitMap({ markers }) {
       validCoord(m.latitude, m.longitude)
     );
 
-    setTimeout(() => {
+    const timer = setTimeout(() => {
       map.invalidateSize();
 
       if (valid.length === 0) {
-        map.setView(LEBANON_CENTER, 8);
+        map.setView(LEBANON_CENTER, 8, { animate: false });
         return;
       }
 
       if (valid.length === 1) {
-        map.setView([valid[0].latitude, valid[0].longitude], 11);
+        map.setView([valid[0].latitude, valid[0].longitude], 11, { animate: false });
         return;
       }
 
@@ -293,9 +294,11 @@ function FitMap({ markers }) {
         {
           padding: [35, 35],
           maxZoom: 12,
+          animate: false,
         }
       );
     }, 150);
+    return () => clearTimeout(timer);
   }, [map, markers]);
 
   return null;
@@ -317,12 +320,12 @@ function MapControls({
     );
 
     if (valid.length === 0) {
-      map.setView(LEBANON_CENTER, 8);
+      map.setView(LEBANON_CENTER, 8, { animate: false });
       return;
     }
 
     if (valid.length === 1) {
-      map.setView([valid[0].latitude, valid[0].longitude], 11);
+      map.setView([valid[0].latitude, valid[0].longitude], 11, { animate: false });
       return;
     }
 
@@ -331,6 +334,7 @@ function MapControls({
       {
         padding: [35, 35],
         maxZoom: 12,
+        animate: false,
       }
     );
   };
@@ -418,9 +422,10 @@ function LiveMap({
       <MapContainer
         center={LEBANON_CENTER}
         zoom={8}
+        zoomAnimation={false}
         scrollWheelZoom
         zoomControl={false}
-        className="w-full h-full z-0"
+        className={`w-full h-full z-0 ${baseMap === "dark" ? "dashboard-dark-map" : ""}`}
       >
         <TileLayer
           attribution={selectedMap.attribution}
@@ -755,7 +760,7 @@ export default function Dashboard() {
     {
       role: "assistant",
       text:
-        "Ask me dashboard questions only, such as: daily summary, weekly critical threats, top locations today, or hourly incident brief.",
+        "This database summary uses SQL counts of synthetic incidents. Ask for a daily, weekly, or hourly summary.",
       time: "Ready",
     },
   ]);
@@ -768,7 +773,7 @@ export default function Dashboard() {
     setLoadError("");
 
     try {
-      const res = await fetch(`${API_BASE}/dashboard?period=${period}`);
+      const res = await apiFetch(`${API_BASE}/dashboard?period=${period}`);
       const json = await res.json();
 
       if (!res.ok || !json.success) {
@@ -838,7 +843,7 @@ export default function Dashboard() {
     setAssistantLoading(true);
 
     try {
-      const res = await fetch(`${API_BASE}/dashboard/assistant`, {
+      const res = await apiFetch(`${API_BASE}/dashboard/assistant`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
@@ -846,7 +851,6 @@ export default function Dashboard() {
         body: JSON.stringify({
           question: q,
           period: timeRange,
-          use_ai_assistant: true,
         }),
       });
 
@@ -881,33 +885,33 @@ export default function Dashboard() {
   };
 
   return (
-    <div className="h-screen bg-[#0b0e14] text-white font-sans flex flex-col overflow-hidden">
+    <div className="min-h-screen lg:h-screen bg-[#0b0e14] text-white font-sans flex flex-col overflow-visible lg:overflow-hidden">
       {loadError && (
         <div className="bg-red-500/10 border-b border-red-500/30 text-red-300 px-4 py-2 text-xs shrink-0">
           {loadError}
         </div>
       )}
 
-      <div className="flex-1 p-0 grid grid-cols-12 gap-px overflow-hidden">
+      <div className="flex-1 p-0 flex flex-col lg:grid lg:grid-cols-12 gap-px overflow-visible lg:overflow-hidden">
 {/* LEFT COLUMN */}
-<div className="col-span-3 flex flex-col gap-1 min-h-0">
+<div className="lg:col-span-3 flex flex-col gap-1 min-h-0">
   {/* LIVE FEED */}
-  <div className="bg-[#1a1f29] border border-[#2b3444] rounded-l overflow-hidden flex flex-col flex-1 min-h-0">
+  <div className="bg-[#1a1f29] border border-[#2b3444] rounded-l overflow-hidden flex flex-col flex-1 min-h-0 max-h-[350px] lg:max-h-none">
     <div className="flex items-center justify-between px-3 py-2 border-b border-[#2b3444] shrink-0">
       <h3 className="text-white font-bold text-xs tracking-wide">
-        LIVE INCIDENT FEED
+        DEMO INCIDENT FEED
       </h3>
 
       <span className="text-red-400 text-[11px] flex items-center gap-1">
         <span className="w-1.5 h-1.5 rounded-full bg-red-400 inline-block animate-pulse" />
-        Live
+        Synthetic
       </span>
     </div>
 
     <div className="divide-y divide-[#2b3444] overflow-y-auto flex-1">
       {loading && (
         <div className="p-4 text-xs text-slate-500">
-          Loading live incidents...
+          Loading demo incidents...
         </div>
       )}
 
@@ -1017,9 +1021,9 @@ export default function Dashboard() {
 </div>
 
         {/* CENTER COLUMN */}
-        <div className="col-span-6 flex flex-col gap-1 min-h-0">
+        <div className="lg:col-span-6 flex flex-col gap-1 min-h-0">
           {/* KPI CARDS */}
-          <div className="grid grid-cols-5 gap-1 shrink-0">
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-1 shrink-0">
             {kpis.map((kpi) => {
               const tone = TONE_CLASSES[kpi.tone] || TONE_CLASSES.blue;
 
@@ -1076,11 +1080,11 @@ export default function Dashboard() {
           </div>
 
           {/* MAP */}
-          <div className="bg-[#1a1f29] border border-[#2b3444] rounded-l p-2 flex-[1.35] min-h-0 flex flex-col">
+          <div className="bg-[#1a1f29] border border-[#2b3444] rounded-l p-2 flex-[1.35] min-h-[320px] lg:min-h-0 flex flex-col">
             <div className="flex items-center justify-between mb-2 shrink-0">
               <div>
                 <h3 className="text-white font-bold text-sm">
-                  LIVE OPERATIONAL MAP
+                  DEMO INCIDENT MAP
                 </h3>
 
                 {data?.period && (
@@ -1120,7 +1124,7 @@ export default function Dashboard() {
           </div>
 
           {/* BOTTOM ROW */}
-          <div className="grid grid-cols-2 gap-px shrink-0">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-px shrink-0">
             {/* INCIDENTS OVER TIME */}
             <div className="bg-[#1a1f29] border border-[#2b3444] rounded-l p-2">
               <div className="flex items-center justify-between mb-2">
@@ -1281,12 +1285,12 @@ export default function Dashboard() {
         </div>
 
         {/* RIGHT COLUMN */}
-        <div className="col-span-3 flex flex-col gap-1 min-h-0">
-          {/* AI ASSISTANT */}
-          <div className="bg-[#1a1f29] border border-[#2b3444] rounded-l p-3 flex flex-col flex-1 min-h-0">
+        <div className="lg:col-span-3 flex flex-col gap-1 min-h-0">
+          {/* SQL-generated summary */}
+          <div className="bg-[#1a1f29] border border-[#2b3444] rounded-l p-3 flex flex-col flex-1 min-h-[260px] lg:min-h-0">
             <div className="flex items-center justify-between mb-2 shrink-0">
               <h3 className="text-white font-bold text-xs tracking-wide">
-                AI INTELLIGENCE ASSISTANT
+                DATABASE SUMMARY
               </h3>
 
               <span className="text-blue-400 text-[9px] border border-blue-500/40 rounded px-1.5 py-0.5">
@@ -1315,7 +1319,7 @@ export default function Dashboard() {
                   </div>
 
                   <div className="bg-[#111827] border border-[#2b3444] rounded-l rounded-tl-sm p-2.5 text-[11px] text-slate-400 flex-1">
-                    Thinking from dashboard data...
+                    Reading database summary...
                   </div>
                 </div>
               )}
@@ -1363,14 +1367,14 @@ export default function Dashboard() {
           <span>Last Data Update: {status.last_data_update || "—"}</span>
 
           <span>
-            Active Alerts:{" "}
+            High/Critical Incidents:{" "}
             <span className="text-red-400 font-semibold">
               {fmt(status.active_alerts)}
             </span>
           </span>
 
           <span>
-            Sources Online: {fmt(status.sources_online)} /{" "}
+            Demo Sources: {fmt(status.sources_online)} /{" "}
             {fmt(status.sources_total)}
           </span>
         </div>
